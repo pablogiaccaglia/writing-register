@@ -480,6 +480,9 @@ def _rewrite_message(candidate, voice: str, spawn):
 STATE_ENV = "WR_STATE_DIR"
 _EDIT_TOOLS = {"Write", "Edit", "MultiEdit"}
 _SKIPPED_DIRS = {"vendor", "node_modules", "tests", "test", "fixtures", "testdata", ".claude"}
+# The line that fixes the text of an experiment, such as "Registered by the lead
+# on 2026-12-25 07:20 (UTC)". A draft says "Registered on (not yet registered)".
+_REGISTERED_LINE = re.compile(r"^\W*Registered (?:by .{1,80}? )?on \d{4}-\d{2}-\d{2}\b", re.M)
 
 
 def _state_dir(session, create: bool = False) -> Path | None:
@@ -544,8 +547,8 @@ def _eligible(path: Path) -> tuple[Path | None, str]:
     """The repository root when the file may be rewritten, and a note for Claude.
 
     Skipped without a note: files that are gone, not markdown, refused rewrites,
-    changelogs, files under a folder in `_SKIPPED_DIRS`, files outside a git
-    repository and files git ignores. Skipped with a note: a repository that does not ignore
+    changelogs, files under a folder in `_SKIPPED_DIRS`, registered experiments,
+    files outside a git repository and files git ignores. Skipped with a note: a repository that does not ignore
     *.refused.md, where a refusal would leave an untracked file behind."""
     if (not path.is_file() or path.suffix != ".md" or path.name.endswith(".refused.md")
             or path.name.upper().startswith("CHANGELOG")):
@@ -561,6 +564,11 @@ def _eligible(path: Path) -> tuple[Path | None, str]:
     # Audit 2026-09-15: a golden file under tests/fixtures was rewritten, which
     # breaks a byte-exact test; files under .claude/ are instructions for agents.
     if _SKIPPED_DIRS.intersection(rel.parts[:-1]):
+        return None, ""
+    # 2026-12-25: a registered experiment is judged by the exact words of its rule,
+    # so nothing may reword it after the date on its registration line.
+    if "experiments" in rel.parts[:-1] and _REGISTERED_LINE.search(
+            path.read_text(encoding="utf-8", errors="replace")):
         return None, ""
     ignored = _git(["check-ignore", "-q", "--", str(rel)], root)
     if ignored is None or ignored.returncode == 0:

@@ -269,6 +269,7 @@ The hooks leave a markdown file alone when:
 - it is outside a git repository, or git ignores it
 - it sits under a `vendor/`, `node_modules/`, `tests/`, `test/`, `fixtures/`, `testdata/` or `.claude/` folder, because those folders hold copies of other projects, files that tests compare byte for byte, and instructions for agents
 - its name starts with `CHANGELOG`
+- it sits under an `experiments/` folder and has a line that starts with "Registered on" or "Registered by ... on" and a date such as `2026-12-25`, because the words of a registered experiment must stay fixed until its result is judged; a draft without a date is still rewritten
 - it is itself a refused rewrite
 
 The hooks also skip every file in a repository that does not ignore `*.refused.md`, and they tell Claude to add that line. Refused rewrites are saved next to their files, so without it they would show up as new files in `git status`. The check asks git, not the repository's own `.gitignore`, so a line in your global ignore file (`~/.config/git/ignore`, unless `core.excludesFile` says otherwise) covers every repository at once.
