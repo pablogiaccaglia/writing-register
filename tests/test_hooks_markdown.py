@@ -167,6 +167,26 @@ def test_ignored_vendored_changelog_and_outside_files_are_skipped(tmp_path, monk
     assert all(t.read_text(encoding="utf-8") == DOC for t in targets)
 
 
+def test_a_registered_experiment_is_skipped_and_its_draft_is_not(tmp_path, monkeypatch):
+    _setup(tmp_path, monkeypatch)
+    repo, _ = _repo(tmp_path)
+    folder = repo / "papers" / "one" / "experiments"
+    folder.mkdir(parents=True)
+    line = "Registered by the lead on 2026-12-25 07:20 (UTC), before any result existed.\n\n"
+    draft_line = "Registered on (not yet registered), before any result.\n\n"
+    registered, draft, elsewhere = folder / "R01.md", folder / "R02.md", repo / "docs" / "NOTE.md"
+    texts = {registered: line + DOC, draft: draft_line + DOC, elsewhere: line + DOC}
+    calls = {}
+    for path, text in texts.items():
+        path.write_text(text, encoding="utf-8")
+        _edit(path)
+        s = Spawn()
+        _stop(s)
+        calls[path] = s.calls
+    assert calls[registered] == 0 and registered.read_text(encoding="utf-8") == texts[registered]
+    assert calls[draft] > 0 and calls[elsewhere] > 0
+
+
 def test_a_refused_rewrite_is_reported_with_where_it_was_kept(tmp_path, monkeypatch):
     _setup(tmp_path, monkeypatch)
     _, doc = _repo(tmp_path)
